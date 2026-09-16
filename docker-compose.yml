@@ -1,0 +1,19 @@
+services:
+  filter-manager:
+    build: .
+    container_name: filter-manager
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+    volumes:
+      - filter_data:/data
+      - filter_instance:/app/instance
+
+volumes:
+  filter_data:
+  filter_instance:

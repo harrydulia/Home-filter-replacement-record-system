@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}錯誤 {{ code }}｜濾心管家{% endblock %}
+{% block content %}
+<section class="error-page">
+  <span class="error-code">{{ code }}</span>
+  <h1>無法完成操作</h1>
+  <p>{{ message }}</p>
+  <a class="button button-primary" href="{{ url_for('dashboard') }}">返回總覽</a>
+</section>
+{% endblock %}

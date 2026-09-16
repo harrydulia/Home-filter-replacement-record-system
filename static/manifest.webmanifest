@@ -1,0 +1,15 @@
+{
+  "name": "濾心管家｜家用濾水系統管理",
+  "short_name": "濾心管家",
+  "description": "記錄濾心更換歷史、自動計算週期並推播提醒。",
+  "lang": "zh-Hant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f8f9",
+  "theme_color": "#0f6070",
+  "icons": [
+    {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

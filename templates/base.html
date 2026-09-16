@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f6070">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="家用濾水系統濾心更換管理與推播提醒">
+  <title>{% block title %}哈瑞家管家{% endblock %}</title>
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="{{ url_for('dashboard') }}" aria-label="濾心管家首頁">
+        <span class="brand-mark" aria-hidden="true">💧</span>
+        <span>
+          <strong>哈瑞家管家</strong>
+          <small>Home Filter Manager</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="主要導覽">
+        <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+          <span aria-hidden="true">◫</span><span>總覽</span>
+        </a>
+        <a class="nav-link {% if request.endpoint == 'history' %}active{% endif %}" href="{{ url_for('history') }}">
+          <span aria-hidden="true">≡</span><span>更換紀錄</span>
+        </a>
+        <a class="nav-link {% if request.endpoint == 'settings' %}active{% endif %}" href="{{ url_for('settings') }}">
+          <span aria-hidden="true">⚙</span><span>濾心與提醒設定</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-date">
+          <small>系統日期</small>
+          <strong>{{ today|date_zh }}</strong>
+        </div>
+        {% if auth_enabled %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="button button-ghost button-full" type="submit">登出</button>
+        </form>
+        {% endif %}
+        <small class="version">v{{ app_version }}</small>
+      </div>
+    </aside>
+
+    <div class="main-panel">
+      <header class="mobile-header">
+        <button class="icon-button" type="button" id="menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="開啟選單">☰</button>
+        <a href="{{ url_for('dashboard') }}" class="mobile-brand">💧 哈瑞家濾心管家</a>
+        <span class="mobile-spacer"></span>
+      </header>
+
+      <main class="page-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+          <div class="flash-stack" aria-live="polite">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+              <span>{{ message }}</span>
+              <button type="button" class="flash-close" aria-label="關閉訊息">×</button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="app-toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}總覽｜濾心管家{% endblock %}
+{% block content %}
+<section class="page-heading heading-with-actions">
+  <div>
+    <p class="eyebrow">家用濾水系統</p>
+    <h1>濾心更換總覽</h1>
+    <p>系統會依「最近一次實際更換日＋標準週期」自動計算下一次更換日。</p>
+  </div>
+  <button class="button button-primary" type="button" data-open-dialog="replacement-dialog">
+    ＋ 記錄本次更換
+  </button>
+</section>
+
+<section class="kpi-grid" aria-label="更換狀態摘要">
+  <article class="kpi-card kpi-date">
+    <span class="kpi-label">今天</span>
+    <strong>{{ local_today|date_zh }}</strong>
+    <small>Asia/Taipei</small>
+  </article>
+  <article class="kpi-card kpi-danger">
+    <span class="kpi-label">已逾期</span>
+    <strong>{{ counts.overdue }}</strong>
+    <small>需要優先處理</small>
+  </article>
+  <article class="kpi-card kpi-warning">
+    <span class="kpi-label">提醒範圍內</span>
+    <strong>{{ counts.due_soon }}</strong>
+    <small>含即將到期與今日到期</small>
+  </article>
+  <article class="kpi-card kpi-success">
+    <span class="kpi-label">正常</span>
+    <strong>{{ counts.normal }}</strong>
+    <small>目前無需處理</small>
+  </article>
+</section>
+
+<section class="section-block">
+  <div class="section-title-row">
+    <div>
+      <h2>目前濾心狀態</h2>
+      <p>點選「完成更換」後，系統會立刻重算週期與提醒。</p>
+    </div>
+    <a class="text-link" href="{{ url_for('settings') }}">調整週期與提醒 →</a>
+  </div>
+
+  <div class="filter-card-grid">
+    {% for item in states %}
+    <article class="filter-card status-{{ item.status }}">
+      <div class="filter-card-top">
+        <div>
+          <span class="filter-code">{{ item.code }}</span>
+          <h3>{{ item.stage }}｜{{ item.name }}</h3>
+          <p>標準週期 {{ item.cycle_days }} 天 · 提前 {{ item.warning_days }} 天提醒</p>
+        </div>
+        <span class="status-badge status-{{ item.status }}">{{ item.status_label }}</span>
+      </div>
+
+      <div class="date-pair">
+        <div>
+          <span>上次更換日</span>
+          <strong>{{ item.last_replaced_on|date_zh }}</strong>
+        </div>
+        <div>
+          <span>下次更換日</span>
+          <strong>{{ item.next_due_on|date_zh }}</strong>
+        </div>
+      </div>
+
+      {% if item.days_remaining is not none %}
+      <div class="remaining-row">
+        <div>
+          <span>剩餘天數</span>
+          {% if item.days_remaining < 0 %}
+          <strong class="remaining-danger">逾期 {{ item.days_remaining|abs }} 天</strong>
+          {% elif item.days_remaining == 0 %}
+          <strong class="remaining-danger">今天到期</strong>
+          {% else %}
+          <strong>{{ item.days_remaining }} 天</strong>
+          {% endif %}
+        </div>
+        <span class="recommendation">{{ item.recommendation }}</span>
+      </div>
+      <div class="progress-track" aria-label="濾心使用週期進度">
+        <span class="progress-bar" data-progress="{{ item.progress_percent }}"></span>
+      </div>
+      <div class="progress-caption">
+        <span>已使用 {{ item.days_used }} 天</span>
+        <span>{{ item.progress_percent }}%</span>
+      </div>
+      {% else %}
+      <div class="empty-state-inline">尚無更換紀錄，請建立首次安裝日期。</div>
+      {% endif %}
+
+      <div class="filter-actions">
+        <button
+          class="button {% if item.status in ['overdue', 'due', 'urgent'] %}button-danger{% else %}button-secondary{% endif %}"
+          type="button"
+          data-open-dialog="replacement-dialog"
+          data-filter-id="{{ item.id }}"
+          data-filter-label="{{ item.stage }}｜{{ item.name }}"
+          data-recommended="{{ item.next_due_on.isoformat() if item.next_due_on else '' }}">
+          完成更換
+        </button>
+        <a class="button button-ghost" href="{{ url_for('history') }}?filter={{ item.code }}">查看紀錄</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section-block">
+  <div class="section-title-row">
+    <div>
+      <h2>最近更換紀錄</h2>
+      <p>已從原始手動表匯入 19 筆歷史資料。</p>
+    </div>
+    <a class="text-link" href="{{ url_for('history') }}">查看完整紀錄 →</a>
+  </div>
+  <div class="table-card">
+    <div class="table-scroll">
+      <table class="data-table compact-table">
+        <thead>
+          <tr>
+            <th>更換日期</th>
+            <th>濾心</th>
+            <th>實際使用</th>
+            <th>與標準週期差異</th>
+            <th>備註</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in history %}
+          <tr>
+            <td><strong>{{ row.replaced_on|date_zh }}</strong></td>
+            <td><span class="mini-code">{{ row.code }}</span> {{ row.stage }} {{ row.name }}</td>
+            <td>{{ row.actual_days if row.actual_days is not none else '首次紀錄' }}{% if row.actual_days is not none %} 天{% endif %}</td>
+            <td>
+              {% if row.cycle_diff is none %}
+              —
+              {% else %}
+              <span class="diff-pill {% if row.cycle_diff > 0 %}diff-late{% elif row.cycle_diff < 0 %}diff-early{% else %}diff-on-time{% endif %}">
+                {{ row.cycle_diff|signed_days }} 天
+              </span>
+              {% endif %}
+            </td>
+            <td class="notes-cell">{{ row.notes or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<dialog class="app-dialog" id="replacement-dialog">
+  <form method="post" action="{{ url_for('add_replacement') }}" class="dialog-form" id="replacement-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="{{ url_for('dashboard') }}">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow">新增紀錄</p>
+        <h2>記錄濾心更換</h2>
+      </div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="關閉">×</button>
+    </div>
+    <div class="form-grid">
+      <label class="form-field form-field-full">
+        <span>濾心</span>
+        <select name="filter_id" id="replacement-filter-id" required>
+          <option value="">請選擇</option>
+          {% for item in states %}
+          <option value="{{ item.id }}" data-next-due="{{ item.next_due_on.isoformat() if item.next_due_on else '' }}">
+            {{ item.code }}｜{{ item.stage }}｜{{ item.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="form-field">
+        <span>實際更換日期</span>
+        <input type="date" name="replaced_on" id="replacement-date" value="{{ local_today.isoformat() }}" required>
+      </label>
+      <label class="form-field">
+        <span>原建議日期</span>
+        <input type="date" name="recommended_on" id="replacement-recommended">
+        <small>留白時會依前一次紀錄自動推算。</small>
+      </label>
+      <label class="form-field form-field-full">
+        <span>備註</span>
+        <textarea name="notes" rows="3" maxlength="500" placeholder="例如：水量變小、提前更換、品牌或購買資訊"></textarea>
+      </label>
+    </div>
+    <div class="dialog-actions">
+      <button class="button button-ghost" type="button" data-close-dialog>取消</button>
+      <button class="button button-primary" type="submit">儲存並重算週期</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

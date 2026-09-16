@@ -1,0 +1,50 @@
+{
+  "source": "使用者提供的濾心.xlsx（原始手動紀錄表）",
+  "filters": [
+    {
+      "code": "F1",
+      "stage": "第一道",
+      "name": "棉質濾芯",
+      "cycle_days": 90,
+      "warning_days": 14,
+      "sort_order": 1
+    },
+    {
+      "code": "F2",
+      "stage": "第二道",
+      "name": "樹脂濾芯",
+      "cycle_days": 180,
+      "warning_days": 14,
+      "sort_order": 2
+    },
+    {
+      "code": "F3",
+      "stage": "第三道",
+      "name": "S104",
+      "cycle_days": 365,
+      "warning_days": 30,
+      "sort_order": 3
+    }
+  ],
+  "replacements": [
+    {"filter_code": "F3", "replaced_on": "2024-02-23", "recommended_on": null, "notes": "由原始手動表匯入（首次安裝／更換）"},
+    {"filter_code": "F1", "replaced_on": "2024-03-02", "recommended_on": null, "notes": "由原始手動表匯入（首次安裝／更換）"},
+    {"filter_code": "F2", "replaced_on": "2024-03-02", "recommended_on": null, "notes": "由原始手動表匯入（首次安裝／更換）"},
+    {"filter_code": "F1", "replaced_on": "2024-05-31", "recommended_on": "2024-05-31", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2024-09-01", "recommended_on": "2024-08-29", "notes": "由原始手動表匯入"},
+    {"filter_code": "F2", "replaced_on": "2024-09-01", "recommended_on": "2024-08-29", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2024-11-24", "recommended_on": "2024-11-27", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2025-02-28", "recommended_on": "2025-02-25", "notes": "由原始手動表匯入"},
+    {"filter_code": "F2", "replaced_on": "2025-02-28", "recommended_on": "2025-02-25", "notes": "由原始手動表匯入"},
+    {"filter_code": "F3", "replaced_on": "2025-02-28", "recommended_on": "2025-02-22", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2025-06-03", "recommended_on": "2025-05-26", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2025-08-25", "recommended_on": "2025-08-24", "notes": "由原始手動表匯入"},
+    {"filter_code": "F2", "replaced_on": "2025-08-25", "recommended_on": "2025-08-24", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2025-12-02", "recommended_on": "2025-11-22", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2026-02-26", "recommended_on": "2026-02-20", "notes": "由原始手動表匯入"},
+    {"filter_code": "F2", "replaced_on": "2026-02-26", "recommended_on": "2026-02-20", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2026-05-21", "recommended_on": "2026-05-21", "notes": "由原始手動表匯入"},
+    {"filter_code": "F1", "replaced_on": "2026-08-30", "recommended_on": "2026-08-19", "notes": "由原始手動表匯入"},
+    {"filter_code": "F2", "replaced_on": "2026-08-30", "recommended_on": "2026-08-19", "notes": "由原始手動表匯入"}
+  ]
+}

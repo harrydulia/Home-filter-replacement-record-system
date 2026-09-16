@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}設定｜濾心管家{% endblock %}
+{% block content %}
+<section class="page-heading heading-with-actions">
+  <div>
+    <p class="eyebrow">Configuration</p>
+    <h1>濾心與提醒設定</h1>
+    <p>更換週期與提前提醒天數可分別設定；修改後總覽會即時重算。</p>
+  </div>
+  <button class="button button-primary" type="button" data-open-dialog="add-filter-dialog">＋ 新增濾心</button>
+</section>
+
+<section class="settings-grid">
+  <article class="settings-card settings-card-wide">
+    <div class="settings-card-header">
+      <div>
+        <span class="settings-icon" aria-hidden="true">🔔</span>
+        <div><h2>瀏覽器推播</h2><p>接近更換日，即使網頁未開啟也可收到通知。</p></div>
+      </div>
+      <span class="status-chip" id="push-status-chip">檢查中</span>
+    </div>
+
+    <div class="notification-layout">
+      <div class="notification-copy">
+        <dl class="detail-list">
+          <div><dt>已儲存裝置</dt><dd><strong id="subscription-count">{{ subscription_count }}</strong> 台</dd></div>
+          <div><dt>每日檢查時間</dt><dd>{{ '%02d'|format(reminder_hour) }}:{{ '%02d'|format(reminder_minute) }}</dd></div>
+          <div><dt>時區</dt><dd>{{ timezone_name }}</dd></div>
+          <div><dt>排程器</dt><dd>{{ '已啟用' if scheduler_enabled else '已停用' }}</dd></div>
+        </dl>
+        <p class="help-text">提醒節點：進入提前提醒範圍、剩餘 3 天、到期當日；逾期後每 7 天再提醒一次。</p>
+      </div>
+      <div class="notification-actions">
+        <button class="button button-primary" type="button" id="enable-push-button">啟用此裝置推播</button>
+        <button class="button button-secondary" type="button" id="test-push-button">傳送測試通知</button>
+        <button class="button button-ghost" type="button" id="run-reminder-button">立即檢查到期狀態</button>
+        <button class="button button-ghost danger-text" type="button" id="disable-push-button">停用此裝置推播</button>
+      </div>
+    </div>
+    <div class="notice-box" id="push-help">
+      推播需由瀏覽器允許通知。使用手機或其他電腦時，請在該裝置重新按一次「啟用此裝置推播」。
+    </div>
+  </article>
+
+  <article class="settings-card">
+    <div class="settings-card-header simple">
+      <div><span class="settings-icon" aria-hidden="true">⬇</span><div><h2>備份與匯出</h2><p>定期下載資料，避免電腦故障造成紀錄遺失。</p></div></div>
+    </div>
+    <div class="stacked-actions">
+      <a class="button button-secondary button-full" href="{{ url_for('export_history_csv') }}">下載更換紀錄 CSV</a>
+      <a class="button button-ghost button-full" href="{{ url_for('export_backup_json') }}">下載完整 JSON 備份</a>
+    </div>
+  </article>
+</section>
+
+<section class="section-block">
+  <div class="section-title-row">
+    <div><h2>濾心設定</h2><p>停用濾心後會保留歷史紀錄，但不再出現在總覽與提醒中。</p></div>
+  </div>
+
+  <div class="settings-list">
+    {% for item in filters %}
+    <details class="filter-setting" {% if loop.first %}open{% endif %}>
+      <summary>
+        <span class="filter-summary-main"><span class="filter-code">{{ item.code }}</span><strong>{{ item.stage }}｜{{ item.name }}</strong></span>
+        <span class="filter-summary-meta">{{ item.cycle_days }} 天 · 提前 {{ item.warning_days }} 天 · {{ '啟用' if item.active else '停用' }}</span>
+      </summary>
+      <form method="post" action="{{ url_for('update_filter', filter_id=item.id) }}" class="settings-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="form-grid four-columns">
+          <label class="form-field"><span>濾心代碼</span><input name="code" value="{{ item.code }}" maxlength="20" required></label>
+          <label class="form-field"><span>道次／位置</span><input name="stage" value="{{ item.stage }}" maxlength="50" required></label>
+          <label class="form-field"><span>濾心名稱</span><input name="name" value="{{ item.name }}" maxlength="100" required></label>
+          <label class="form-field"><span>排序</span><input type="number" name="sort_order" value="{{ item.sort_order }}" min="0" max="999"></label>
+          <label class="form-field"><span>標準週期（天）</span><input type="number" name="cycle_days" value="{{ item.cycle_days }}" min="1" max="3650" required></label>
+          <label class="form-field"><span>提前提醒（天）</span><input type="number" name="warning_days" value="{{ item.warning_days }}" min="0" max="365" required></label>
+          <label class="form-field toggle-field">
+            <span>啟用狀態</span>
+            <span class="toggle-row"><input type="checkbox" name="active" value="1" {% if item.active %}checked{% endif %}><span>納入總覽與推播</span></span>
+          </label>
+        </div>
+        <div class="form-actions-right"><button class="button button-primary" type="submit">儲存設定</button></div>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+</section>
+
+<dialog class="app-dialog" id="add-filter-dialog">
+  <form method="post" action="{{ url_for('add_filter') }}" class="dialog-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="dialog-header">
+      <div><p class="eyebrow">新增設備</p><h2>新增濾心</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="關閉">×</button>
+    </div>
+    <div class="form-grid">
+      <label class="form-field"><span>濾心代碼</span><input name="code" placeholder="例如 F4" maxlength="20" required></label>
+      <label class="form-field"><span>排序</span><input type="number" name="sort_order" value="4" min="0" max="999"></label>
+      <label class="form-field"><span>道次／位置</span><input name="stage" placeholder="例如 第四道" maxlength="50" required></label>
+      <label class="form-field"><span>濾心名稱</span><input name="name" placeholder="例如 活性碳濾心" maxlength="100" required></label>
+      <label class="form-field"><span>標準週期（天）</span><input type="number" name="cycle_days" value="180" min="1" max="3650" required></label>
+      <label class="form-field"><span>提前提醒（天）</span><input type="number" name="warning_days" value="14" min="0" max="365" required></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="button button-ghost" type="button" data-close-dialog>取消</button>
+      <button class="button button-primary" type="submit">新增濾心</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='push.js') }}" defer></script>{% endblock %}

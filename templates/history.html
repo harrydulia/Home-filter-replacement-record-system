@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}更換紀錄｜濾心管家{% endblock %}
+{% block content %}
+<section class="page-heading heading-with-actions">
+  <div>
+    <p class="eyebrow">Replacement history</p>
+    <h1>歷史更換紀錄</h1>
+    <p>實際使用天數與週期差異會依同一濾心的前後紀錄自動計算。</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-ghost" href="{{ url_for('export_history_csv') }}">匯出 CSV</a>
+    <button class="button button-primary" type="button" data-open-dialog="history-add-dialog">＋ 新增紀錄</button>
+  </div>
+</section>
+
+<section class="toolbar-card">
+  <label class="search-field">
+    <span aria-hidden="true">⌕</span>
+    <input type="search" id="history-search" placeholder="搜尋代碼、道次、濾心名稱、日期或備註">
+  </label>
+  <label class="filter-select">
+    <span>篩選濾心</span>
+    <select id="history-filter">
+      <option value="">全部</option>
+      {% for item in filters %}
+      <option value="{{ item.code }}">{{ item.code }}｜{{ item.stage }}｜{{ item.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <span class="record-count">共 {{ rows|length }} 筆</span>
+</section>
+
+<section class="table-card">
+  <div class="table-scroll">
+    <table class="data-table history-table" id="history-table">
+      <thead>
+        <tr>
+          <th>編號</th>
+          <th>濾心</th>
+          <th>更換日期</th>
+          <th>前次更換日</th>
+          <th>實際使用</th>
+          <th>標準週期</th>
+          <th>週期差異</th>
+          <th>原建議日期</th>
+          <th>建議差異</th>
+          <th>備註</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr data-history-row data-filter-code="{{ row.code }}" data-search-text="{{ row.code }} {{ row.stage }} {{ row.name }} {{ row.replaced_on.isoformat() }} {{ row.notes }}">
+          <td>{{ row.sequence }}</td>
+          <td>
+            <span class="mini-code">{{ row.code }}</span>
+            <strong class="table-primary">{{ row.stage }}</strong>
+            <small>{{ row.name }}</small>
+          </td>
+          <td><strong>{{ row.replaced_on|date_zh }}</strong></td>
+          <td>{{ row.previous_on|date_zh }}</td>
+          <td>{{ row.actual_days if row.actual_days is not none else '—' }}{% if row.actual_days is not none %} 天{% endif %}</td>
+          <td>{{ row.cycle_days }} 天</td>
+          <td>
+            {% if row.cycle_diff is none %}
+            —
+            {% else %}
+            <span class="diff-pill {% if row.cycle_diff > 0 %}diff-late{% elif row.cycle_diff < 0 %}diff-early{% else %}diff-on-time{% endif %}">
+              {{ row.cycle_diff|signed_days }} 天
+            </span>
+            {% endif %}
+          </td>
+          <td>{{ row.recommended_on|date_zh }}</td>
+          <td>
+            {% if row.recommendation_diff is none %}
+            —
+            {% else %}
+            <span class="diff-pill {% if row.recommendation_diff > 0 %}diff-late{% elif row.recommendation_diff < 0 %}diff-early{% else %}diff-on-time{% endif %}">
+              {{ row.recommendation_diff|signed_days }} 天
+            </span>
+            {% endif %}
+          </td>
+          <td class="notes-cell">{{ row.notes or '—' }}</td>
+          <td>
+            <div class="row-actions">
+              <button
+                type="button"
+                class="link-button"
+                data-open-dialog="history-edit-dialog"
+                data-record-id="{{ row.id }}"
+                data-filter-id="{{ row.filter_id }}"
+                data-replaced-on="{{ row.replaced_on.isoformat() }}"
+                data-recommended-on="{{ row.recommended_on.isoformat() if row.recommended_on else '' }}"
+                data-notes="{{ row.notes|e }}">編輯</button>
+              <form method="post" action="{{ url_for('delete_replacement', record_id=row.id) }}" data-confirm="確定刪除這筆更換紀錄？刪除後後續天數會重新計算。">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button type="submit" class="link-button link-danger">刪除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-empty" id="history-empty" hidden>找不到符合條件的紀錄。</div>
+</section>
+
+<dialog class="app-dialog" id="history-add-dialog">
+  <form method="post" action="{{ url_for('add_replacement') }}" class="dialog-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="{{ url_for('history') }}">
+    <div class="dialog-header">
+      <div><p class="eyebrow">新增紀錄</p><h2>新增歷史更換資料</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="關閉">×</button>
+    </div>
+    <div class="form-grid">
+      <label class="form-field form-field-full">
+        <span>濾心</span>
+        <select name="filter_id" required>
+          <option value="">請選擇</option>
+          {% for item in filters %}
+          <option value="{{ item.id }}">{{ item.code }}｜{{ item.stage }}｜{{ item.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="form-field"><span>實際更換日期</span><input type="date" name="replaced_on" value="{{ today.isoformat() }}" required></label>
+      <label class="form-field"><span>原建議日期</span><input type="date" name="recommended_on"><small>可留白，由系統自動推算。</small></label>
+      <label class="form-field form-field-full"><span>備註</span><textarea name="notes" rows="3" maxlength="500"></textarea></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="button button-ghost" type="button" data-close-dialog>取消</button>
+      <button class="button button-primary" type="submit">儲存紀錄</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="app-dialog" id="history-edit-dialog">
+  <form method="post" class="dialog-form" id="history-edit-form" data-action-template="/replacements/__ID__/update">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="dialog-header">
+      <div><p class="eyebrow">修改資料</p><h2>編輯更換紀錄</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="關閉">×</button>
+    </div>
+    <div class="form-grid">
+      <label class="form-field form-field-full">
+        <span>濾心</span>
+        <select name="filter_id" id="edit-filter-id" required>
+          {% for item in filters %}
+          <option value="{{ item.id }}">{{ item.code }}｜{{ item.stage }}｜{{ item.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="form-field"><span>實際更換日期</span><input type="date" name="replaced_on" id="edit-replaced-on" required></label>
+      <label class="form-field"><span>原建議日期</span><input type="date" name="recommended_on" id="edit-recommended-on"></label>
+      <label class="form-field form-field-full"><span>備註</span><textarea name="notes" id="edit-notes" rows="3" maxlength="500"></textarea></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="button button-ghost" type="button" data-close-dialog>取消</button>
+      <button class="button button-primary" type="submit">儲存修改</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
