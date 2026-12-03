@@ -12,6 +12,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
+  {% if is_demo %}
+  <div class="flash flash-info">
+    目前為 <strong>Demo 唯讀模式</strong>可瀏覽總覽、歷史紀錄與設定頁，無法新增、修改或刪除資料。
+  </div>
+  {% endif %}
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="{{ url_for('dashboard') }}" aria-label="濾心管家首頁">

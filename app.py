@@ -9,9 +9,15 @@ import logging
 import os
 import secrets
 import sqlite3
+import threading
+import time
+from collections import defaultdict
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.parse import urlparse
 
 try:
     from dotenv import load_dotenv
@@ -73,11 +79,18 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
     app = Flask(__name__, instance_path=str(BASE_DIR / "instance"))
     app.config.update(
         SECRET_KEY=ensure_secret_key(Path(app.instance_path)),
+        PERMANENT_SESSION_LIFETIME=timedelta(
+            days=int(os.getenv("SESSION_DAYS", "30"))
+        ),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=env_bool("COOKIE_SECURE", False),
         MAX_CONTENT_LENGTH=256 * 1024,
     )
+
+    # 若掛在 Cloudflare Tunnel / Nginx 後方，於 .env 設定 TRUST_PROXY=true
+    if env_bool("TRUST_PROXY", False):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     timezone_name = os.getenv("TIMEZONE", "Asia/Taipei")
     try:
@@ -99,9 +112,62 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
     )
 
     auth_enabled = env_bool("AUTH_ENABLED", False)
-    app_password = os.getenv("APP_PASSWORD", "")
-    if auth_enabled and not app_password:
-        raise RuntimeError("AUTH_ENABLED=true 時必須設定 APP_PASSWORD")
+    app_username = os.getenv("APP_USERNAME", "").strip()
+    app_password_hash = os.getenv("APP_PASSWORD_HASH", "").strip()
+    app_password_plain = os.getenv("APP_PASSWORD", "")
+
+    demo_enabled = env_bool("DEMO_ENABLED", False)
+    demo_username = os.getenv("DEMO_USERNAME", "demo").strip()
+    demo_password = os.getenv("DEMO_PASSWORD", "demo1234")
+
+    if auth_enabled and not (app_password_hash or app_password_plain):
+        raise RuntimeError(
+            "AUTH_ENABLED=true 時必須設定 APP_PASSWORD_HASH（或 APP_PASSWORD）"
+        )
+
+    login_attempts: dict[str, list[float]] = defaultdict(list)
+    login_lock = threading.Lock()
+    MAX_LOGIN_ATTEMPTS = int(os.getenv("LOGIN_MAX_ATTEMPTS", "5"))
+    LOGIN_WINDOW_SECONDS = int(os.getenv("LOGIN_WINDOW_SECONDS", "900"))
+
+    def get_client_ip() -> str:
+        cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf_ip and env_bool("TRUST_PROXY", False):
+            return cf_ip
+        return request.remote_addr or "unknown"
+
+    def is_rate_limited(ip: str) -> bool:
+        now = time.monotonic()
+        with login_lock:
+            recent = [t for t in login_attempts[ip] if now - t < LOGIN_WINDOW_SECONDS]
+            login_attempts[ip] = recent
+            return len(recent) >= MAX_LOGIN_ATTEMPTS
+
+    def record_failed_login(ip: str) -> None:
+        with login_lock:
+            login_attempts[ip].append(time.monotonic())
+
+    def clear_failed_logins(ip: str) -> None:
+        with login_lock:
+            login_attempts.pop(ip, None)
+
+    def verify_credentials(username: str, password: str) -> bool:
+        if app_username and not hmac.compare_digest(username.strip(), app_username):
+            return False
+        if app_password_hash:
+            return check_password_hash(app_password_hash, password)
+        return hmac.compare_digest(password, app_password_plain)
+
+    def verify_demo_credentials(username: str, password: str) -> bool:
+        if not demo_enabled:
+            return False
+        return (
+            hmac.compare_digest(username.strip(), demo_username)
+            and hmac.compare_digest(password, demo_password)
+        )
+
+    def is_demo_user() -> bool:
+        return session.get("role") == "demo"
 
     def local_today() -> date:
         return datetime.now(tz).date()
@@ -133,6 +199,7 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
             "health",
             "login",
             "login_post",
+            "demo_login",
         }
 
     @app.before_request
@@ -140,6 +207,8 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
         endpoint = request.endpoint
         if auth_enabled and not is_public_endpoint(endpoint):
             if not session.get("authenticated"):
+                if request.path.startswith("/api/"):
+                    return jsonify({"error": "未登入或登入已逾時"}), 401
                 return redirect(url_for("login", next=request.full_path))
 
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
@@ -147,6 +216,24 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
             expected = session.get("csrf_token")
             if not supplied or not expected or not hmac.compare_digest(supplied, expected):
                 abort(400, description="CSRF 驗證失敗，請重新整理頁面後再試。")
+
+        # Demo 帳號唯讀防護：擋下所有增刪改與備份下載
+        if is_demo_user():
+            if request.method in {"POST", "PUT", "PATCH", "DELETE"} and endpoint not in {
+                "logout",
+                "login_post",
+                "demo_login",
+            }:
+                if request.path.startswith("/api/"):
+                    return jsonify({"error": "Demo 模式僅供瀏覽，無法執行此操作。"}), 403
+                flash("目前為 Demo 唯讀模式，僅供瀏覽，無法新增、修改或刪除資料。", "error")
+                ref_path = urlparse(request.referrer or "").path
+                return redirect(safe_local_path(ref_path, url_for("dashboard")))
+
+            if endpoint == "export_backup_json":
+                flash("Demo 模式不開放下載系統備份檔。", "error")
+                return redirect(url_for("settings"))
+
         return None
 
     @app.after_request
@@ -170,6 +257,9 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
         return {
             "csrf_token": csrf_token,
             "auth_enabled": auth_enabled,
+            "demo_enabled": demo_enabled,
+            "is_demo": is_demo_user(),
+            "current_username": session.get("username"),
             "today": local_today(),
             "app_version": "1.0.0",
         }
@@ -191,27 +281,73 @@ def create_app(*, start_scheduler: bool = False) -> Flask:
 
     @app.get("/login")
     def login():
-        if not auth_enabled:
+        if not auth_enabled or session.get("authenticated"):
             return redirect(url_for("dashboard"))
         csrf_token()
-        return render_template("login.html")
+        return render_template(
+            "login.html", require_username=bool(app_username or demo_enabled)
+        )
 
     @app.post("/login")
     def login_post():
         if not auth_enabled:
             return redirect(url_for("dashboard"))
-        supplied = request.form.get("password", "")
-        if hmac.compare_digest(supplied, app_password):
+
+        client_ip = get_client_ip()
+        if is_rate_limited(client_ip):
+            flash("嘗試次數過多，請 15 分鐘後再試。", "error")
+            return render_template(
+                "login.html", require_username=bool(app_username or demo_enabled)
+            ), 429
+
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+
+        if verify_credentials(username, password):
+            clear_failed_logins(client_ip)
             session.clear()
             session["authenticated"] = True
+            session["role"] = "admin"
+            session["username"] = app_username or "admin"
+            session.permanent = request.form.get("remember") == "1"
             csrf_token()
             flash("已登入濾心管理系統。", "success")
             next_url = safe_local_path(
-                request.args.get("next"), url_for("dashboard")
+                request.args.get("next") or request.form.get("next"),
+                url_for("dashboard"),
             )
             return redirect(next_url)
-        flash("密碼錯誤。", "error")
-        return render_template("login.html"), 401
+
+        if verify_demo_credentials(username, password):
+            clear_failed_logins(client_ip)
+            session.clear()
+            session["authenticated"] = True
+            session["role"] = "demo"
+            session["username"] = demo_username
+            session.permanent = False
+            csrf_token()
+            flash("已登入 Demo 唯讀模式，僅供瀏覽，無法變更資料。", "success")
+            return redirect(url_for("dashboard"))
+
+        record_failed_login(client_ip)
+        logger.warning("Failed login attempt from %s", client_ip)
+        flash("帳號或密碼錯誤。", "error")
+        return render_template(
+            "login.html", require_username=bool(app_username or demo_enabled)
+        ), 401
+
+    @app.post("/demo-login")
+    def demo_login():
+        if not demo_enabled:
+            abort(404)
+        session.clear()
+        session["authenticated"] = True
+        session["role"] = "demo"
+        session["username"] = demo_username
+        session.permanent = False
+        csrf_token()
+        flash("已登入 Demo 唯讀模式，僅供瀏覽，無法變更資料。", "success")
+        return redirect(url_for("dashboard"))
 
     @app.post("/logout")
     def logout():

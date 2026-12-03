@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f6070">
-  <title>登入｜濾心管家</title>
+  <title>登入｜哈瑞家濾心管家</title>
   <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
@@ -12,16 +12,65 @@
   <main class="login-card">
     <div class="login-logo">💧</div>
     <p class="eyebrow">Home Filter Manager</p>
-    <h1>登入濾心管家</h1>
-    <p>請輸入系統密碼以查看家中濾心紀錄。</p>
+    <h1>哈瑞家濾心管家</h1>
+    <p>
+      {% if require_username %}
+        請輸入帳號與系統密碼以查看家中濾心紀錄。
+      {% else %}
+        請輸入系統密碼以查看家中濾心紀錄。
+      {% endif %}
+    </p>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}
+      {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+      {% endfor %}
     {% endwith %}
-    <form method="post" action="{{ url_for('login_post', next=request.args.get('next', '')) }}">
+
+    <form method="post" action="{{ url_for('login_post') }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label class="form-field"><span>系統密碼</span><input type="password" name="password" autocomplete="current-password" autofocus required></label>
+      <input type="hidden" name="next" value="{{ request.values.get('next', '') }}">
+
+      {% if require_username %}
+        <label class="form-field">
+          <span>系統帳號</span>
+          <input
+            type="text"
+            name="username"
+            value="{{ request.form.get('username', '') }}"
+            autocomplete="username"
+            autofocus
+            required
+          >
+        </label>
+      {% endif %}
+
+      <label class="form-field">
+        <span>系統密碼</span>
+        <input
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          {% if not require_username %}autofocus{% endif %}
+          required
+        >
+      </label>
+
+      <label class="form-checkbox">
+        <input type="checkbox" name="remember" value="1" checked>
+        <span>保持登入狀態（30 天）</span>
+      </label>
+
       <button class="button button-primary button-full" type="submit">登入</button>
     </form>
+    {% if demo_enabled %}
+  <form method="post" action="{{ url_for('demo_login') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="button button-secondary button-full" type="submit">
+      一鍵使用 Demo 帳號體驗（唯讀）
+    </button>
+  </form>
+{% endif %}
   </main>
 </body>
 </html>

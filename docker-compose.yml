@@ -14,6 +14,31 @@ services:
       - filter_data:/data
       - filter_instance:/app/instance
 
+  filter-demo:
+    build: .
+    container_name: filter-manager-demo
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+      AUTH_ENABLED: "true"
+      DEMO_ENABLED: "true"
+      DEMO_USERNAME: demo
+      DEMO_PASSWORD: demo1234
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+      SCHEDULER_ENABLED: "false"
+      TIMEZONE: Asia/Taipei
+    volumes:
+      - filter_demo_data:/data
+      - filter_demo_instance:/app/instance
+
 volumes:
   filter_data:
   filter_instance:
+  filter_demo_data:
+  filter_demo_instance:

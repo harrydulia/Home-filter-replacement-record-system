@@ -397,6 +397,15 @@ summary:focus-visible {
   gap: 20px;
 }
 
+.form-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 1rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
 .section-title-row h2 {
   margin: 0;
   font-size: 21px;
